@@ -65,5 +65,6 @@
     "notices": "node scripts/notices.mjs",
     "test:packaged": "node test/e2e/packaged.mjs",
     "postinstall": "node scripts/postinstall.mjs"
-  }
+  },
+  "desktopName": "rdp-manager-pro.desktop"
 }

@@ -39,4 +39,5 @@ linux:
   category: Network
   maintainer: isramorante-balrog
   synopsis: Remote connection manager for RDP, VNC, SSH and file transfer
+  syncDesktopName: true
   target: [AppImage, deb]

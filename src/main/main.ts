@@ -17,6 +17,9 @@ import { Tunnels } from './tunnels.ts';
 import { exportBackup, importBackup, Vault } from './vault.ts';
 
 if (process.env.RMP_DATA_DIR) app.setPath('userData', process.env.RMP_DATA_DIR);
+// The app only talks to the servers you add: no Chromium component or dictionary downloads.
+for (const f of ['disable-component-update', 'disable-background-networking', 'no-pings']) app.commandLine.appendSwitch(f);
+app.on('session-created', s => { s.setSpellCheckerLanguages([]); s.setSpellCheckerEnabled(false); });
 app.setAppUserModelId('com.rdpmanagerpro.app');
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 if (!app.requestSingleInstanceLock()) app.exit(0);
