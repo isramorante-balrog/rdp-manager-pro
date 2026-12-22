@@ -63,6 +63,7 @@
     "check": "npm run typecheck && npm run lint && npm test",
     "dist": "npm run build && electron-builder --publish never",
     "notices": "node scripts/notices.mjs",
-    "test:packaged": "node test/e2e/packaged.mjs"
+    "test:packaged": "node test/e2e/packaged.mjs",
+    "postinstall": "node scripts/postinstall.mjs"
   }
 }
