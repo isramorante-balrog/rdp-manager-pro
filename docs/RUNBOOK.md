@@ -222,6 +222,8 @@ git tag "v$Version"
 git push origin "v$Version"
 ```
 
+También puedes hacerlo desde la web: *Releases*, *Draft a new release*, escribe la etiqueta y pulsa *Publish release*. En ambos casos GitHub tarda unos 10 minutos en construir, probar y adjuntar los instaladores; si una prueba falla no adjunta ninguno.
+
 **6.3 Verificar**
 
 ```powershell
