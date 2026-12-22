@@ -1,0 +1,42 @@
+appId: com.rdpmanagerpro.app
+productName: RDP Manager Pro
+copyright: Copyright © 2026 RDP Manager Pro contributors
+directories: { output: release, buildResources: build }
+files:
+  - dist/**
+  - package.json
+  - LICENSE
+  - THIRD_PARTY_NOTICES.md
+  # Optional accelerators built for Node, not for Electron. ssh2 falls back to native crypto.
+  - "!node_modules/cpu-features/**"
+  - "!node_modules/nan/**"
+  - "!node_modules/ssh2/lib/protocol/crypto/{build,src}/**"
+  - "!node_modules/ssh2/{test,examples}/**"
+  - "!node_modules/node-pty/{src,deps,third_party,scripts,build/Release/obj.target,build/Release/.deps}/**"
+  - "!**/*.{pdb,map}"
+asarUnpack: ["node_modules/node-pty/**"]
+npmRebuild: false
+electronLanguages: [es, es-419, en-US]
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+artifactName: RDP-Manager-Pro-${version}-${os}-${arch}.${ext}
+publish: null
+win:
+  target:
+    - { target: nsis, arch: [x64, arm64] }
+    - { target: zip, arch: [x64] }
+nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, buildUniversalInstaller: false }
+mac:
+  category: public.app-category.developer-tools
+  identity: "-"
+  target:
+    - { target: dmg, arch: [x64, arm64] }
+linux:
+  category: Network
+  maintainer: isramorante-balrog
+  synopsis: Remote connection manager for RDP, VNC, SSH and file transfer
+  target: [AppImage, deb]

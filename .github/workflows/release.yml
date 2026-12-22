@@ -1,0 +1,53 @@
+# Builds, checks and publishes the installers. A tag such as v1.0.0 publishes; a manual run only builds.
+name: Release
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Linux image keeps the native module compatible with older distributions.
+          - { os: ubuntu-22.04, exe: release/linux-unpacked/rdp-manager-pro, run: xvfb-run -a }
+          - { os: windows-latest, exe: "release/win-unpacked/RDP Manager Pro.exe", run: "" }
+          - { os: macos-latest, exe: "release/mac-arm64/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro", run: "" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - name: The tag must match package.json
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm run check
+      - run: npm run dist
+      - name: Check the packaged program
+        shell: bash
+        run: ${{ matrix.run }} node test/e2e/packaged.mjs "${{ matrix.exe }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            release/*.exe
+            release/*.zip
+            release/*.dmg
+            release/*.AppImage
+            release/*.deb
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: files, merge-multiple: true }
+      - run: cd files && sha256sum * | tee SHA256SUMS.txt
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "RDP Manager Pro ${GITHUB_REF_NAME#v}" --generate-notes
