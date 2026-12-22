@@ -224,6 +224,14 @@ git push origin "v$Version"
 
 También puedes hacerlo desde la web: *Releases*, *Draft a new release*, escribe la etiqueta y pulsa *Publish release*. En ambos casos GitHub tarda unos 10 minutos en construir, probar y adjuntar los instaladores; si una prueba falla no adjunta ninguno.
 
+Si GitHub no tiene una máquina macOS libre, cancela esa parte y no se adjunta nada. Puedes relanzarla con `gh run rerun $RunId --failed --repo $Repo`, o adjuntar los instaladores de un ensayo (5.4) que haya pasado en ese mismo commit:
+
+```powershell
+gh workflow run attach.yml --repo $Repo -f tag="v$Version" -f run=$RunId
+```
+
+`tag` es la versión ya publicada y `run` el número del ensayo. Si el commit no coincide, el flujo se detiene sin subir nada.
+
 **6.3 Verificar**
 
 ```powershell
