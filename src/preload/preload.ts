@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
-const EVENTS = ['term:data', 'term:state', 'term:stats', 'fs:state', 'transfer', 'tunnel', 'prompt', 'doc', 'locked', 'handoff', 'web'];
-const CALL = /^(vault|doc|secret|term|desk|fs|tunnel|net|io|prompt|app|clip|web):[A-Za-z]+$/;
+const EVENTS = ['term:data', 'term:state', 'term:stats', 'fs:state', 'transfer', 'tunnel', 'prompt', 'doc', 'locked', 'handoff', 'web', 'update'];
+const CALL = /^(vault|doc|secret|term|desk|fs|tunnel|net|io|prompt|app|clip|web|update):[A-Za-z]+$/;
 
 contextBridge.exposeInMainWorld('bridge', {
   platform: process.platform,

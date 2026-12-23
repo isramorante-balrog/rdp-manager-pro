@@ -30,6 +30,26 @@ jobs:
       - name: Check the packaged program
         shell: bash
         run: ${{ matrix.run }} node test/e2e/packaged.mjs "${{ matrix.exe }}"
+      # Builds an older version and lets it update itself to this one, as a person would.
+      - name: Check the automatic update (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y libfuse2
+          npx electron-builder --linux AppImage --x64 --publish never -c.compression=store -c.extraMetadata.version=0.0.1 -c.directories.output=release-old
+          xvfb-run -a npm run test:update -- "$(ls $PWD/release-old/*.AppImage)" "$(ls $PWD/release/*.AppImage)"
+      - name: Check the automatic update (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npx electron-builder --win nsis --x64 --publish never -c.compression=store '-c.extraMetadata.version=0.0.1' '-c.directories.output=release-old'
+          Start-Process (Get-Item release-old/*win-x64.exe) -ArgumentList '/S' -Wait
+          $Exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'RDP Manager Pro.exe' | Select-Object -First 1
+          npm run test:update -- $Exe.FullName (Get-Item release/*win-x64.exe).FullName
+      - name: Check the automatic update (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          npx electron-builder --mac --dir --arm64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=release-old
+          npm run test:update -- "$PWD/release-old/mac-arm64/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro" "$(ls $PWD/release/*mac-arm64.dmg)"
       - uses: actions/upload-artifact@v7
         with:
           name: installers-${{ runner.os }}

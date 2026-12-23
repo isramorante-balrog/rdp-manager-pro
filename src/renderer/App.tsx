@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { AppWindow, Columns2, FolderInput, Globe, Grid2x2, KeyRound, Lock, PanelLeft, Plus, Rows2, Search, Settings, Square, SquareTerminal, TextCursorInput, Waypoints, X } from 'lucide-react';
+import { AppWindow, ArrowUpCircle, Columns2, FolderInput, Globe, Grid2x2, KeyRound, Lock, PanelLeft, Plus, Rows2, Search, Settings, Square, SquareTerminal, TextCursorInput, Waypoints, X } from 'lucide-react';
 import type { Item } from '../shared/types.ts';
 import { call, explain, inBrowser, isMac, L } from './bridge.ts';
 import { act, boot, closeModal, closeOthers, closeTab, confirm, connect, cycle, enter, fail, get, kindOf, localTerminal, moveTab, open, quickConnect, reconnect, set, setDoc, setLayout, show, useStore, type Layout, type Tab } from './store.ts';
 import { IconBtn, menu, MenuHost, ProtoIcon } from './ui/kit.tsx';
 import { editNew, itemMenu, Sidebar } from './Sidebar.tsx';
 import { BrowserDialog } from './dialogs/Browser.tsx';
+import { UpdateDialog } from './dialogs/Update.tsx';
 import { EditDialog } from './dialogs/Edit.tsx';
 import { CredentialsDialog, ImportDialog, SnippetsDialog, TunnelsDialog } from './dialogs/Managers.tsx';
 import { Palette } from './dialogs/Palette.tsx';
@@ -45,7 +46,7 @@ export function App() {
   if (!vault) return <div className="drag" />;
   return <div className={`app ${isMac && !inBrowser ? 'mac' : ''} ${inBrowser ? 'inbrowser' : ''} ${zen ? 'zen' : ''}`}>
     {!doc ? <Gate /> : <><Titlebar /><div className="main">{sidebar && <Sidebar />}<Workspace /></div>
-      {modals.map((m, i) => { switch (m.type) { case 'edit': return <EditDialog key={m.item.id} item={m.item} isNew={m.isNew} />; case 'credentials': return <CredentialsDialog key={i} />; case 'snippets': return <SnippetsDialog key={i} />; case 'tunnels': return <TunnelsDialog key={i} />; case 'settings': return <SettingsDialog key={i} />; case 'import': return <ImportDialog key={i} />; case 'browser': return <BrowserDialog key={i} />; case 'palette': return <Palette key={i} />; case 'confirm': return <ConfirmDialog key={i} m={m} />; case 'input': return <InputDialog key={`${i}${m.label}`} m={m} />; } })}
+      {modals.map((m, i) => { switch (m.type) { case 'edit': return <EditDialog key={m.item.id} item={m.item} isNew={m.isNew} />; case 'credentials': return <CredentialsDialog key={i} />; case 'snippets': return <SnippetsDialog key={i} />; case 'tunnels': return <TunnelsDialog key={i} />; case 'settings': return <SettingsDialog key={i} />; case 'import': return <ImportDialog key={i} />; case 'browser': return <BrowserDialog key={i} />; case 'update': return <UpdateDialog key={i} />; case 'palette': return <Palette key={i} />; case 'confirm': return <ConfirmDialog key={i} m={m} />; case 'input': return <InputDialog key={`${i}${m.label}`} m={m} />; } })}
       {prompts[0] && <PromptDialog key={prompts[0].id} {...prompts[0]} />}</>}
     <MenuHost /><div className="toasts" role="status">{toasts.map(t => <div key={t.id} className={t.kind}>{t.text}<IconBtn label={L('Cerrar', 'Close')} onClick={() => set({ toasts: get().toasts.filter(x => x.id !== t.id) })}><X size={13} /></IconBtn></div>)}</div>
   </div>;
@@ -74,6 +75,7 @@ function Gate() {
 }
 
 function Titlebar() {
+  const update = useStore(s => s.update);
   const layout = useStore(s => s.layout), broadcast = useStore(s => s.broadcast), mode = useStore(s => s.vault?.mode), tunnels = useStore(s => Object.values(s.tunnels).filter(t => t.status === 'running').length);
   const views: [Layout, string, typeof Square][] = [['one', L('Una sesión', 'One session'), Square], ['cols', L('Dos columnas', 'Two columns'), Columns2], ['rows', L('Dos filas', 'Two rows'), Rows2], ['grid', L('Cuatro sesiones', 'Four sessions'), Grid2x2]];
   return <header className="bar"><IconBtn label={L('Mostrar u ocultar conexiones', 'Show or hide connections')} onClick={() => set({ sidebar: !get().sidebar })}><PanelLeft size={16} /></IconBtn><div className="brand"><Mark size={19} /><b>RDP Manager Pro</b></div>
@@ -81,6 +83,7 @@ function Titlebar() {
     <div className="group">{views.map(([k, t, I]) => <IconBtn key={k} label={t} on={layout === k} onClick={() => setLayout(k)}><I size={15} /></IconBtn>)}</div>
     <IconBtn label={L('Escribir en todas las terminales', 'Type in all terminals')} on={broadcast} onClick={() => set({ broadcast: !broadcast })}><TextCursorInput size={16} /></IconBtn><IconBtn label={L('Terminal local', 'Local terminal')} onClick={localTerminal}><SquareTerminal size={16} /></IconBtn>
     <IconBtn label={L('Túneles SSH', 'SSH tunnels')} className={tunnels ? 'lit' : ''} onClick={() => open({ type: 'tunnels' })}><Waypoints size={16} /></IconBtn><IconBtn label={L('Credenciales', 'Credentials')} onClick={() => open({ type: 'credentials' })}><KeyRound size={16} /></IconBtn><IconBtn label={L('Importar y exportar', 'Import and export')} onClick={() => open({ type: 'import' })}><FolderInput size={16} /></IconBtn><IconBtn label={L('Ajustes', 'Settings')} onClick={() => open({ type: 'settings' })}><Settings size={16} /></IconBtn>
+    {(update.status === 'available' || update.status === 'working') && <button type="button" className="swap primary" title={L('Hay una versión nueva', 'There is a new version')} onClick={() => open({ type: 'update' })}><ArrowUpCircle size={15} />{update.status === 'working' ? `${update.progress ?? 0}%` : L('Actualizar', 'Update')}</button>}
     <button type="button" className="swap" onClick={() => open({ type: 'browser' })}>{inBrowser ? <AppWindow size={15} /> : <Globe size={15} />}{inBrowser ? L('Ir a la aplicación', 'Go to the app') : L('Ir al navegador', 'Go to the browser')}</button>
     {mode === 'password' && <IconBtn label={L('Bloquear', 'Lock')} onClick={act(async () => { if (!get().tabs.some(t => t.state === 'open') || await confirm(L('¿Bloquear la bóveda?', 'Lock the vault?'), L('Se cerrarán todas las sesiones abiertas.', 'All open sessions will close.'), L('Bloquear', 'Lock'))) await call('vault:lock'); })}><Lock size={15} /></IconBtn>}
   </header>;

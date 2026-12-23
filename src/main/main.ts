@@ -14,6 +14,7 @@ import { redact, resolveCreds } from './resolve.ts';
 import { askCreds, Cancelled, tcpConnect } from './ssh.ts';
 import { localItem, Terminals } from './terminals.ts';
 import { Tunnels } from './tunnels.ts';
+import { Updates } from './updates.ts';
 import { BrowserPeer, Web } from './web.ts';
 import { exportBackup, importBackup, Vault } from './vault.ts';
 
@@ -96,6 +97,7 @@ function opened(peer: Peer): Doc {
   });
   clearInterval(idle);
   idle = setInterval(() => { const m = vault.doc?.settings.autoLockMinutes ?? 0; if (m > 0 && vault.mode === 'password' && powerMonitor.getSystemIdleTime() >= m * 60) void lock(); }, 15000);
+  updates.start();
   for (const t of d.tunnels) if (t.autoStart) void tunnels.start(peer, t).catch(() => {});
   for (const p of peers()) if (p !== peer) emit(p, 'doc', redact(d));
   return redact(d);
@@ -337,6 +339,9 @@ function wire(): void {
   handle('app:version', () => app.getVersion());
   handle('app:saveFile', (p, name, data) => saveAs(p, path.basename(name), data));
   handle('app:handoff', p => { const k = p instanceof BrowserPeer ? 'web' : 'app', h = handoff[k]; handoff[k] = undefined; return h ?? null; });
+  handle('update:state', () => updates.state);
+  handle('update:check', () => updates.check());
+  handle('update:install', () => updates.install());
   handle('web:state', () => web.state());
   handle('web:open', async (p, h) => {
     await web.start();
@@ -394,6 +399,18 @@ const web = new Web({
   },
   gone: p => { leave(p); for (const f of staged.get(p) ?? []) void fs.rm(path.dirname(f), { recursive: true, force: true }); },
   changed: () => { for (const p of peers()) emit(p, 'web', web.state()); tray(); },
+});
+
+const updates = new Updates({
+  version: app.getVersion(), exe: process.execPath, packaged: app.isPackaged,
+  fetch: u => enet.fetch(u, { headers: { 'User-Agent': 'rdp-manager-pro' }, cache: 'no-store', credentials: 'omit' }),
+  wanted: () => vault.doc?.settings.checkUpdates ?? false,
+  changed: s => { for (const p of peers()) emit(p, 'update', s); },
+  restart: exe => {
+    // Comes back the way it was: with a window, or only serving the browser.
+    if (exe) app.relaunch({ execPath: exe, args: windows.size ? [] : ['--background'] });
+    app.quit();
+  },
 });
 
 let icon: Tray | undefined;

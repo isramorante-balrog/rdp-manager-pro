@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Settings } from '../../shared/types.ts';
 import { call, inBrowser, L, when } from '../bridge.ts';
-import { act, confirm, fail, set, setDoc, toast, useStore } from '../store.ts';
+import { act, confirm, fail, open, set, setDoc, toast, useStore } from '../store.ts';
 import { Check, Dialog, Field, IconBtn } from '../ui/kit.tsx';
 import { THEMES } from '../views/themes.ts';
 import { useVersion } from './Managers.tsx';
@@ -12,6 +12,10 @@ export function SettingsDialog() {
   const [page, setPage] = useState<'look' | 'term' | 'safe' | 'hosts' | 'log'>('look'), [cur, setCur] = useState(''), [a, setA] = useState(''), [b, setB] = useState('');
   const up = (p: Partial<Settings>) => { call('doc:settings', p).then(setDoc, fail); };
   const pages: [typeof page, string][] = [['look', L('Apariencia', 'Appearance')], ['term', L('Terminal', 'Terminal')], ['safe', L('Seguridad', 'Security')], ['hosts', L('Servidores conocidos', 'Known servers')], ['log', L('Historial', 'History')]];
+  const checkNow = async () => {
+    const u = await call('update:check');
+    if (u.status === 'available') open({ type: 'update' }); else toast(L('Ya tienes la versión más reciente.', 'You have the latest version.'));
+  };
   const refresh = async () => set({ vault: await call('vault:status') });
   const change = async (mode: 'password' | 'os') => {
     if (mode === 'password' && a !== b) { toast(L('Las contraseñas no coinciden.', 'The passwords do not match.'), 'error'); return; }
@@ -20,7 +24,7 @@ export function SettingsDialog() {
   };
   const move = (how: 'open' | 'save' | 'default') => act(async () => { const v = await call('vault:move', how); if (v) { set({ vault: v }); if (v.state === 'locked' && v.mode === 'os') location.reload(); } });
   return <Dialog title={L('Ajustes', 'Settings')} size="wide tall"><div className="split"><nav>{pages.map(([k, t]) => <button type="button" key={k} className={page === k ? 'on' : ''} onClick={() => setPage(k)}>{t}</button>)}<small>RDP Manager Pro {version}</small></nav><div>
-    {page === 'look' && <div className="grid"><Field label={L('Idioma', 'Language')}><select value={s.lang} onChange={e => up({ lang: e.target.value as Settings['lang'] })}><option value="es">Español</option><option value="en">English</option></select></Field><Field label={L('Tema', 'Theme')}><select value={s.theme} onChange={e => up({ theme: e.target.value as Settings['theme'] })}><option value="dark">{L('Oscuro', 'Dark')}</option><option value="light">{L('Claro', 'Light')}</option></select></Field><Check label={L('Confirmar antes de cerrar una sesión conectada', 'Confirm before closing a connected session')} value={s.confirmClose} onChange={v => up({ confirmClose: v })} /></div>}
+    {page === 'look' && <div className="grid"><Field label={L('Idioma', 'Language')}><select value={s.lang} onChange={e => up({ lang: e.target.value as Settings['lang'] })}><option value="es">Español</option><option value="en">English</option></select></Field><Field label={L('Tema', 'Theme')}><select value={s.theme} onChange={e => up({ theme: e.target.value as Settings['theme'] })}><option value="dark">{L('Oscuro', 'Dark')}</option><option value="light">{L('Claro', 'Light')}</option></select></Field><Check label={L('Confirmar antes de cerrar una sesión conectada', 'Confirm before closing a connected session')} value={s.confirmClose} onChange={v => up({ confirmClose: v })} /><Check label={L('Buscar versiones nuevas automáticamente', 'Check for new versions automatically')} hint={L('Pregunta a GitHub al abrir y dos veces al día. No envía datos tuyos.', 'Asks GitHub when opening and twice a day. Sends none of your data.')} value={s.checkUpdates} onChange={v => up({ checkUpdates: v })} /><div className="row"><button type="button" onClick={act(checkNow)}>{L('Buscar ahora', 'Check now')}</button></div></div>}
     {page === 'term' && <div className="grid"><Field label={L('Colores', 'Colours')}><select value={s.termTheme} onChange={e => up({ termTheme: e.target.value })}>{Object.keys(THEMES).map(t => <option key={t} value={t}>{t[0]!.toUpperCase() + t.slice(1)}</option>)}</select></Field><Field label={L('Tamaño de letra', 'Font size')}><input type="number" min={8} max={40} value={s.fontSize} onChange={e => { const n = Number(e.target.value); if (n >= 8 && n <= 40) up({ fontSize: n }); }} /></Field>
       <Field label={L('Líneas de historial', 'Scrollback lines')} wide><select value={s.scrollback} onChange={e => up({ scrollback: Number(e.target.value) })}>{[1000, 10000, 50000, 200000].map(n => <option key={n} value={n}>{n.toLocaleString()}</option>)}</select></Field>
       <Check label={L('Copiar al seleccionar', 'Copy on select')} value={s.copyOnSelect} onChange={v => up({ copyOnSelect: v })} /><Check label={L('Pegar con clic derecho', 'Paste with right click')} value={s.rightClickPaste} onChange={v => up({ rightClickPaste: v })} /><Check label={L('Avisar al pegar varias líneas', 'Warn before pasting several lines')} value={s.confirmMultilinePaste} onChange={v => up({ confirmMultilinePaste: v })} /><Check label={L('Mostrar CPU, memoria y disco en SSH', 'Show CPU, memory and disk over SSH')} value={s.sshMonitor} onChange={v => up({ sshMonitor: v })} /></div>}

@@ -30,7 +30,7 @@ Resultado esperado: `✓ Logged in to github.com account <tu usuario>`. Si no ap
 
 ```powershell
 $Repo   = 'isramorante-balrog/rdp-manager-pro'
-$Tag    = 'v1.1.0'
+$Tag    = 'v1.2.0'
 $Folder = Join-Path $HOME 'Downloads' "rdp-manager-pro-$Tag"
 New-Item -ItemType Directory -Path $Folder -Force | Out-Null
 gh release download $Tag --repo $Repo --pattern '*win-x64.exe' --pattern 'SHA256SUMS.txt' --dir $Folder
@@ -138,6 +138,25 @@ Test-NetConnection -ComputerName 127.0.0.1 -Port 7345   # solo Windows
 
 Resultado esperado: `TcpTestSucceeded : False`.
 
+## Fase 2C. Actualizar
+
+La búsqueda es automática. Para hacerla en el momento: *Ajustes*, *Apariencia*, *Buscar ahora*.
+
+**2C.1 Ver qué versión hay publicada**
+
+```powershell
+$Repo = 'isramorante-balrog/rdp-manager-pro'
+(Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest").tag_name
+```
+
+`-Uri` es la misma dirección que consulta la aplicación. Resultado esperado: `v1.2.0` o posterior.
+
+**2C.2 Instalar.** Pulsa *Actualizar* en la barra superior y lee las novedades.
+
+> **STOP & VERIFY:** confirma que no tienes trabajo a medias en sesiones abiertas y que tu respaldo (fase 3) está al día antes de pulsar *Actualizar y reiniciar*. Las sesiones se cierran.
+
+Éxito: la aplicación se cierra, vuelve a abrir y *Ajustes* muestra la versión nueva. Si dice que la huella no coincide, no se instaló nada; vuelve a intentarlo más tarde.
+
 ## Fase 3. Respaldar y restaurar
 
 **3.1 Respaldar.** Abre *Importar y exportar*, escribe una contraseña para el respaldo y pulsa *Guardar respaldo*. Comprueba el archivo:
@@ -184,7 +203,7 @@ npm run check
 $LASTEXITCODE
 ```
 
-Resultado esperado: `Test Files 4 passed`, `Tests 26 passed` y `0`.
+Resultado esperado: `Test Files 5 passed`, `Tests 29 passed` y `0`.
 
 **5.2 Aplicación real contra un servidor de prueba**
 
@@ -216,7 +235,18 @@ npm run test:packaged -- $Exe.FullName
 
 `npm run dist` usa `--publish never`, así que nunca sube nada. El argumento de `test:packaged` es el ejecutable: en Linux `release/linux-unpacked/rdp-manager-pro`; en macOS `release/mac-arm64/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro`.
 
-Resultado esperado: tres líneas `ok` y `version 1.1.0`.
+Resultado esperado: tres líneas `ok` y `version 1.2.0`.
+
+**5.3B Probar la actualización automática**
+
+El ensayo 5.4 lo hace en los tres sistemas. En Linux también puedes hacerlo en tu equipo, creando antes una versión 0.0.1:
+
+```powershell
+npx electron-builder --linux AppImage --x64 --publish never '-c.extraMetadata.version=0.0.1' '-c.directories.output=release-old'
+npm run test:update -- (Get-Item release-old/*.AppImage).FullName (Get-Item release/*.AppImage).FullName
+```
+
+El primer argumento es la versión anterior y el segundo la nueva. Resultado esperado: tres líneas `ok`.
 
 **5.4 Ensayo en los tres sistemas**
 
@@ -240,10 +270,10 @@ Resultado esperado: tres trabajos `build` en verde y `publish` omitido.
 
 **6.1 Notas y número de versión**
 
-Agrega a `CHANGELOG.md` una sección `## 1.1.1`; de ahí salen las notas de la versión. Sin ella, la publicación se detiene. Compruébalo con `node scripts/release-notes.mjs 1.1.1`, que debe mostrar ese texto.
+Agrega a `CHANGELOG.md` una sección `## 1.2.1`; de ahí salen las notas de la versión. Sin ella, la publicación se detiene. Compruébalo con `node scripts/release-notes.mjs 1.2.1`, que debe mostrar ese texto.
 
 ```powershell
-$Version = '1.1.1'
+$Version = '1.2.1'
 npm version $Version --no-git-tag-version
 git add package.json package-lock.json CHANGELOG.md
 git commit -m "Version $Version"
@@ -281,16 +311,16 @@ Resultado esperado, con siete instaladores y la lista de huellas:
 
 ```json
 {
-  "tag": "v1.1.1",
+  "tag": "v1.2.1",
   "draft": false,
   "files": [
-    "RDP-Manager-Pro-1.1.1-linux-amd64.deb",
-    "RDP-Manager-Pro-1.1.1-linux-x86_64.AppImage",
-    "RDP-Manager-Pro-1.1.1-mac-arm64.dmg",
-    "RDP-Manager-Pro-1.1.1-mac-x64.dmg",
-    "RDP-Manager-Pro-1.1.1-win-arm64.exe",
-    "RDP-Manager-Pro-1.1.1-win-x64.exe",
-    "RDP-Manager-Pro-1.1.1-win-x64.zip",
+    "RDP-Manager-Pro-1.2.1-linux-amd64.deb",
+    "RDP-Manager-Pro-1.2.1-linux-x86_64.AppImage",
+    "RDP-Manager-Pro-1.2.1-mac-arm64.dmg",
+    "RDP-Manager-Pro-1.2.1-mac-x64.dmg",
+    "RDP-Manager-Pro-1.2.1-win-arm64.exe",
+    "RDP-Manager-Pro-1.2.1-win-x64.exe",
+    "RDP-Manager-Pro-1.2.1-win-x64.zip",
     "SHA256SUMS.txt"
   ]
 }
@@ -326,4 +356,5 @@ gh release delete "v$Version" --repo $Repo --cleanup-tag
 | `src/main/tunnels.ts` | Túneles | `npm run test:e2e`, paso *local tunnel* |
 | `src/main/gateway.ts`, `rdcleanpath.ts` | Puente de RDP y VNC | `npm run test:e2e`, paso *RDP engine*; la sesión completa se prueba con un servidor RDP |
 | `src/main/web.ts`, `src/browser` | Acceso desde el navegador | `npm run test:browser` |
+| `src/main/updates.ts` | Buscar e instalar versiones nuevas | `npm run test:update` |
 | `electron-builder.yml` | Instaladores | `npm run test:packaged` |

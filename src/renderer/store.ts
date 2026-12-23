@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { Doc, Handoff, Item, PromptReq, Protocol, TransferState, TunnelState, VaultStatus } from '../shared/types.ts';
+import type { Doc, Handoff, Item, PromptReq, Protocol, TransferState, TunnelState, UpdateState, VaultStatus } from '../shared/types.ts';
 import { PROTOCOLS, uid } from '../shared/types.ts';
 import { call, explain, inBrowser, L, on, quick, setLang } from './bridge.ts';
 
@@ -10,7 +10,7 @@ export const SLOTS: Record<Layout, number> = { one: 1, cols: 2, rows: 2, grid: 4
 
 export type Modal =
   | { type: 'edit'; item: Item; isNew: boolean }
-  | { type: 'credentials' } | { type: 'snippets' } | { type: 'tunnels' } | { type: 'settings' } | { type: 'import' } | { type: 'palette' } | { type: 'browser' }
+  | { type: 'credentials' } | { type: 'snippets' } | { type: 'tunnels' } | { type: 'settings' } | { type: 'import' } | { type: 'palette' } | { type: 'browser' } | { type: 'update' }
   | { type: 'confirm'; title: string; body: string; ok: string; danger?: boolean; done: (y: boolean) => void }
   | { type: 'input'; title: string; label: string; value: string; password?: boolean; done: (v: string | null) => void };
 
@@ -18,11 +18,11 @@ export interface State {
   vault: VaultStatus | null; doc: Doc | null; tabs: Tab[]; layout: Layout; slots: (string | null)[]; focus: number;
   modals: Modal[]; prompts: { id: string; req: PromptReq }[]; toasts: { id: string; text: string; kind: 'ok' | 'error' }[];
   transfers: TransferState[]; tunnels: Record<string, TunnelState>; probe: Record<string, number>;
-  broadcast: boolean; sidebar: boolean; zen: boolean;
+  update: UpdateState; broadcast: boolean; sidebar: boolean; zen: boolean;
 }
 let state: State = {
   vault: null, doc: null, tabs: [], layout: 'one', slots: [null], focus: 0, modals: [], prompts: [], toasts: [], transfers: [], tunnels: {}, probe: {},
-  broadcast: false, sidebar: true, zen: false,
+  update: { status: 'idle' }, broadcast: false, sidebar: true, zen: false,
 };
 const subs = new Set<() => void>();
 export const get = (): State => state;
@@ -150,6 +150,8 @@ if (inBrowser) {
 const reloaded = (): Handoff | null => { if (!inBrowser) return null; const v = sessionStorage.getItem('rmp-tabs'); sessionStorage.removeItem('rmp-tabs'); return v ? JSON.parse(v) as Handoff : null; };
 
 export function start(): void {
+  on('update', update => set({ update }));
+  void call('update:state').then(update => set({ update }));
   on('handoff', () => { if (state.doc) void call('app:handoff').then(unpack); });
   on('doc', d => { if (state.doc) setDoc(d); else void boot(); });
   on('prompt', (id, req) => set({ prompts: [...state.prompts, { id, req }] }));

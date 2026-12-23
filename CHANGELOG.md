@@ -1,5 +1,17 @@
 # Cambios / Changelog
 
+## 1.2.0
+
+**Español**
+- **Actualizaciones automáticas.** La aplicación busca versiones nuevas al abrir y dos veces al día. Cuando hay una, aparece el botón *Actualizar* con las novedades; con un clic la descarga, comprueba su huella, la instala y vuelve a abrir.
+- Nada se instala sin tu permiso, y puedes desactivar la búsqueda en *Ajustes*, *Apariencia*. Ahí también está *Buscar ahora*.
+- Si usas una versión anterior, instala esta a mano una sola vez. Las siguientes llegarán solas.
+
+**English**
+- **Automatic updates.** The app looks for new versions when it opens and twice a day. When there is one, an *Update* button appears with what is new; one click downloads it, checks its fingerprint, installs it and opens the app again.
+- Nothing is installed without your say, and you can turn the check off in *Settings*, *Appearance*. *Check now* is there too.
+- If you use an earlier version, install this one by hand once. The next ones will come by themselves.
+
 ## 1.1.0
 
 **Español**

@@ -15,7 +15,7 @@ All your remote connections in one window. Free, open source, no session limits.
 - **Imports:** mRemoteNG, RDCMan, `.rdp`, PuTTY, MobaXterm, OpenSSH config and CSV
 - **Vault:** AES-256-GCM with a master password or the system keychain, auto-lock, encrypted backups
 
-No account, telemetry, ads or paid tier. The interface is available in English and Spanish.
+No account, telemetry, ads or paid tier. The only thing the app looks up by itself is whether GitHub has a new version, and you can turn that off. The interface is available in English and Spanish.
 
 ## From the browser
 
@@ -37,6 +37,8 @@ Get the file for your system from [Releases](https://github.com/isramorante-balr
 - FTP and FTPS cannot go through an SSH jump host.
 - RDP was tested with xrdp and FreeRDP (NLA), not yet against Windows Server.
 - There are no per-user permissions or central audit for teams.
+
+From 1.2.0 the app updates itself when you approve it: *Update* appears in the top bar. The `.zip` copy only tells you, and Ubuntu and Debian ask for the administrator password. On macOS the system may ask again for permission to use the keychain after an update.
 
 ## Develop
 

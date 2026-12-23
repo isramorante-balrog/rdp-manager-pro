@@ -115,10 +115,11 @@ export interface Settings {
   hostKeyPolicy: 'ask' | 'accept-new';
   confirmClose: boolean;
   sshMonitor: boolean;
+  checkUpdates: boolean;
 }
 export const DEFAULT_SETTINGS: Settings = {
   lang: 'es', theme: 'dark', fontSize: 14, termTheme: 'ember', copyOnSelect: true, rightClickPaste: true,
-  confirmMultilinePaste: true, scrollback: 10000, autoLockMinutes: 0, hostKeyPolicy: 'ask', confirmClose: true, sshMonitor: true,
+  confirmMultilinePaste: true, scrollback: 10000, autoLockMinutes: 0, hostKeyPolicy: 'ask', confirmClose: true, sshMonitor: true, checkUpdates: true,
 };
 
 export interface Doc {
@@ -162,6 +163,7 @@ export type PromptRes = null | { trust?: 'once' | 'always'; username?: string; p
 
 /** Open sessions on their way from the app window to the browser or back. */
 export interface Handoff { tabs: { item: Item; as: Protocol }[]; layout: string }
+export interface UpdateState { status: 'idle' | 'current' | 'available' | 'working'; at?: number; version?: string; notes?: string; url?: string; progress?: number; error?: string; /** This copy cannot replace itself: the person downloads the new one. */ manual?: boolean }
 export interface WebAccess { on: boolean; url: string; background: boolean; browsers: { id: string; name: string; addedAt: number; lastUsed: number; connected: boolean }[] }
 
 export interface ImportResult { items: Item[]; warnings: string[]; needsPassword?: boolean }
@@ -215,6 +217,9 @@ export interface Rpc {
   'prompt:answer': (id: string, res: PromptRes) => void;
   'app:openWindow': (itemId: string) => void;
   'app:handoff': () => Handoff | null;
+  'update:state': () => UpdateState;
+  'update:check': () => UpdateState;
+  'update:install': () => void;
   'web:state': () => WebAccess;
   'web:open': (h: Handoff) => void;
   'web:leave': (h: Handoff) => void;
@@ -241,6 +246,7 @@ export interface Events {
   'locked': [];
   'handoff': [];
   'web': [s: WebAccess];
+  'update': [s: UpdateState];
 }
 
 export const uid = (): string => globalThis.crypto.randomUUID();

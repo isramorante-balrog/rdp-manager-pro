@@ -65,6 +65,12 @@ const ES: [RegExp, string][] = [
   [/^MobaXterm does not export/, 'MobaXterm no exporta contraseñas; se pedirán al conectar.'],
   [/^(\d+) passwords are tied/, '$1 contraseñas están ligadas al usuario de Windows que las guardó y no se pueden importar.'],
   [/Do this in the app window/, 'Haz esto desde la ventana de la aplicación.'],
+  [/ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION/, 'No hay conexión con GitHub para buscar la versión nueva.'],
+  [/^GitHub answered (\d+)/, 'GitHub respondió con el error $1. Inténtalo más tarde.'],
+  [/does not match its fingerprint/, 'El archivo descargado no coincide con su huella, así que no se instaló.'],
+  [/list of fingerprints/, 'No se pudo leer la lista de huellas de la versión nueva.'],
+  [/^The download failed \((\d+)\)/, 'La descarga falló (error $1).'],
+  [/pkexec|Not authorized|Request dismissed/, 'La instalación necesita la contraseña de administrador.'],
   [/^The app is not running$/, 'RDP Manager Pro no está abierto.'],
   [/uses an RD Gateway/, 'Esta conexión usa RD Gateway: ábrela con el cliente nativo o llega a ella con un salto SSH.'],
 ];

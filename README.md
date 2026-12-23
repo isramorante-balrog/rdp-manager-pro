@@ -20,7 +20,7 @@
 | **Migración** | Importa mRemoteNG, RDCMan, `.rdp`, PuTTY, MobaXterm, OpenSSH y CSV |
 | **Bóveda** | AES-256-GCM con contraseña maestra o el llavero del sistema, bloqueo automático, respaldo cifrado, archivo que puedes poner en tu propia carpeta sincronizada |
 
-No hay cuenta, telemetría, publicidad ni versión de pago.
+No hay cuenta, telemetría, publicidad ni versión de pago. Lo único que la aplicación consulta por su cuenta es si hay una versión nueva en GitHub, y se puede desactivar.
 
 ![Archivos por SFTP](docs/img/archivos.png)
 
@@ -46,6 +46,8 @@ Descarga el archivo de tu sistema en [Releases](https://github.com/isramorante-b
 | macOS | `...-mac-arm64.dmg` (Apple Silicon) o `...-mac-x64.dmg` (Intel) |
 | Ubuntu y Debian | `.deb` (recomendado) |
 | Otras distribuciones | `.AppImage` |
+
+Desde la versión 1.2.0 la aplicación se actualiza sola cuando tú lo apruebas: aparece *Actualizar* en la barra superior. La copia `.zip` solo avisa, y en Ubuntu y Debian se pide la contraseña de administrador. En macOS, el sistema puede pedirte otra vez permiso para usar el llavero después de actualizar.
 
 Los instaladores **no están firmados** con un certificado comercial, así que el sistema avisará la primera vez. En Windows: *Más información* y luego *Ejecutar de todas formas*. En macOS: *Ajustes del Sistema*, *Privacidad y seguridad*, *Abrir de todos modos*. Antes de hacerlo, compara el archivo con `SHA256SUMS.txt`; el [runbook](docs/RUNBOOK.md) explica cómo.
 
