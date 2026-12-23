@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import type { Doc, Item, PromptReq, Protocol, TransferState, TunnelState, VaultStatus } from '../shared/types.ts';
+import type { Doc, Handoff, Item, PromptReq, Protocol, TransferState, TunnelState, VaultStatus } from '../shared/types.ts';
 import { PROTOCOLS, uid } from '../shared/types.ts';
-import { call, explain, L, on, quick, setLang } from './bridge.ts';
+import { call, explain, inBrowser, L, on, quick, setLang } from './bridge.ts';
 
 export type TabState = 'connecting' | 'open' | 'closed' | 'error';
 export interface Tab { id: string; item: Item; as: Protocol; state: TabState; detail?: string; nonce: number; activity: boolean }
@@ -10,7 +10,7 @@ export const SLOTS: Record<Layout, number> = { one: 1, cols: 2, rows: 2, grid: 4
 
 export type Modal =
   | { type: 'edit'; item: Item; isNew: boolean }
-  | { type: 'credentials' } | { type: 'snippets' } | { type: 'tunnels' } | { type: 'settings' } | { type: 'import' } | { type: 'palette' }
+  | { type: 'credentials' } | { type: 'snippets' } | { type: 'tunnels' } | { type: 'settings' } | { type: 'import' } | { type: 'palette' } | { type: 'browser' }
   | { type: 'confirm'; title: string; body: string; ok: string; danger?: boolean; done: (y: boolean) => void }
   | { type: 'input'; title: string; label: string; value: string; password?: boolean; done: (v: string | null) => void };
 
@@ -129,7 +129,28 @@ export async function probeAll(): Promise<void> {
 /** Terminals register here to receive broadcast input and snippets. */
 export const inputs = new Map<string, (d: string) => void>();
 
+/* ---------- moving between the app window and the browser ---------- */
+const packed = (): Handoff => ({ tabs: state.tabs.map(t => ({ item: t.item, as: t.as })), layout: state.layout });
+function unpack(h: Handoff | null): void {
+  if (!h?.tabs.length) return;
+  if (h.layout in SLOTS) setLayout(h.layout as Layout);
+  for (const t of h.tabs) connect(state.doc?.items.find(i => i.id === t.item.id) ?? t.item, t.as);
+}
+/** Reopens every session on the other side and closes it here. */
+export async function moveOver(): Promise<void> {
+  await call(inBrowser ? 'web:leave' : 'web:open', packed());
+  set({ tabs: [], slots: Array.from({ length: SLOTS[state.layout] }, () => null), focus: 0, modals: [] });
+}
+if (inBrowser) {
+  const KEY = 'rmp-tabs';
+  // Closing or reloading a browser tab is easy to do by accident: ask first, and bring the sessions back after a reload.
+  addEventListener('beforeunload', e => { if (state.doc?.settings.confirmClose && state.tabs.some(t => t.state === 'open')) e.preventDefault(); });
+  addEventListener('pagehide', () => { if (state.tabs.length) sessionStorage.setItem(KEY, JSON.stringify(packed())); });
+}
+const reloaded = (): Handoff | null => { if (!inBrowser) return null; const v = sessionStorage.getItem('rmp-tabs'); sessionStorage.removeItem('rmp-tabs'); return v ? JSON.parse(v) as Handoff : null; };
+
 export function start(): void {
+  on('handoff', () => { if (state.doc) void call('app:handoff').then(unpack); });
   on('doc', d => { if (state.doc) setDoc(d); else void boot(); });
   on('prompt', (id, req) => set({ prompts: [...state.prompts, { id, req }] }));
   on('tunnel', t => set({ tunnels: { ...state.tunnels, [t.id]: t } }));
@@ -146,6 +167,7 @@ export async function boot(): Promise<void> {
 export function enter(doc: Doc): void {
   setDoc(doc);
   void call('tunnel:states').then(l => set({ tunnels: Object.fromEntries(l.map(t => [t.id, t])) }));
+  void call('app:handoff').then(h => unpack(h ?? reloaded()));
   const solo = decodeURIComponent(location.hash.slice(1));
   if (solo) { history.replaceState(null, '', location.pathname); const i = doc.items.find(x => x.id === solo); if (i) { set({ sidebar: false }); connect(i); } }
 }

@@ -12,7 +12,7 @@ Todos los comandos son para **PowerShell 7 (`pwsh`)** y funcionan en Windows, ma
 | [6](#fase-6-publicar-una-versión) | Publicar una versión | **Sí** |
 | [7](#fase-7-retirar-una-versión) | Retirar una versión | **Sí, borra** |
 
-Para usar la aplicación bastan las fases 1 a 3.
+Para usar la aplicación bastan las fases 1 a 3. El uso desde el navegador está en [2B](#fase-2b-usarla-desde-el-navegador).
 
 ## Fase 1. Descargar, verificar e instalar
 
@@ -30,7 +30,7 @@ Resultado esperado: `✓ Logged in to github.com account <tu usuario>`. Si no ap
 
 ```powershell
 $Repo   = 'isramorante-balrog/rdp-manager-pro'
-$Tag    = 'v1.0.0'
+$Tag    = 'v1.1.0'
 $Folder = Join-Path $HOME 'Downloads' "rdp-manager-pro-$Tag"
 New-Item -ItemType Directory -Path $Folder -Force | Out-Null
 gh release download $Tag --repo $Repo --pattern '*win-x64.exe' --pattern 'SHA256SUMS.txt' --dir $Folder
@@ -103,6 +103,41 @@ Resultado esperado: `TcpTestSucceeded : True`. En otros sistemas usa el botón *
 | Usuario o contraseña incorrectos | Credencial y dominio |
 | La llave o el certificado cambió | No continúes hasta saber por qué cambió |
 
+## Fase 2B. Usarla desde el navegador
+
+**2B.1 Activar.** Pulsa *Ir al navegador* en la barra superior y confirma en la ventana. Éxito: el navegador abre con tus conexiones y las sesiones que tenías se vuelven a conectar.
+
+**2B.2 Comprobar la dirección**
+
+```powershell
+$Url = 'http://127.0.0.1:7345/'
+(Invoke-WebRequest -Uri $Url).StatusCode
+```
+
+| Parámetro | Significado |
+|---|---|
+| `-Uri` | Tu dirección. Si otro programa ocupa el puerto 7345 se usa el siguiente libre; la correcta aparece en la ventana del botón |
+
+Resultado esperado: `200`. Si no conecta, la aplicación no está abierta o el acceso está desactivado.
+
+**2B.3 Entrar directo.** Guarda la dirección en favoritos. Marca *Iniciar con el equipo, en segundo plano* para que responda siempre.
+
+```powershell
+Start-Process $Url
+```
+
+**2B.4 Otro navegador.** Abre la dirección y pulsa *Pedir acceso*. La aplicación preguntará si lo dejas entrar.
+
+> **STOP & VERIFY:** confirma que tú lo pediste y que el número de la aplicación es el mismo que muestra el navegador antes de pulsar *Permitir*. Ese navegador podrá usar todas tus conexiones.
+
+**2B.5 Desactivar.** En la misma ventana, *Desactivar acceso* cierra la dirección y sus sesiones, y el icono de basura quita un solo navegador. Compruébalo:
+
+```powershell
+Test-NetConnection -ComputerName 127.0.0.1 -Port 7345   # solo Windows
+```
+
+Resultado esperado: `TcpTestSucceeded : False`.
+
 ## Fase 3. Respaldar y restaurar
 
 **3.1 Respaldar.** Abre *Importar y exportar*, escribe una contraseña para el respaldo y pulsa *Guardar respaldo*. Comprueba el archivo:
@@ -149,7 +184,7 @@ npm run check
 $LASTEXITCODE
 ```
 
-Resultado esperado: `Test Files 3 passed`, `Tests 24 passed` y `0`.
+Resultado esperado: `Test Files 4 passed`, `Tests 26 passed` y `0`.
 
 **5.2 Aplicación real contra un servidor de prueba**
 
@@ -157,9 +192,11 @@ Resultado esperado: `Test Files 3 passed`, `Tests 24 passed` y `0`.
 npm run build
 npm run test:e2e     # en Linux sin pantalla: xvfb-run -a npm run test:e2e
 $LASTEXITCODE
+npm run test:browser # necesita Google Chrome instalado
+$LASTEXITCODE
 ```
 
-Resultado esperado: nueve líneas que empiezan con `ok`, ninguna con `FAIL`, y `0`.
+Resultado esperado: nueve líneas `ok` en cada prueba, ninguna con `FAIL`, y `0`.
 
 ```text
 ok   ask for the host key, sign in and type (393 ms)
@@ -167,7 +204,7 @@ ok   download over SFTP (136 ms)
 ok   reopen: locked, nothing readable, data intact (1712 ms)
 ```
 
-> **STOP & VERIFY:** confirma que ambos `$LASTEXITCODE` son `0` antes de empaquetar.
+> **STOP & VERIFY:** confirma que todos los `$LASTEXITCODE` son `0` antes de empaquetar.
 
 **5.3 Empaquetar en tu equipo**
 
@@ -179,7 +216,7 @@ npm run test:packaged -- $Exe.FullName
 
 `npm run dist` usa `--publish never`, así que nunca sube nada. El argumento de `test:packaged` es el ejecutable: en Linux `release/linux-unpacked/rdp-manager-pro`; en macOS `release/mac-arm64/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro`.
 
-Resultado esperado: tres líneas `ok` y `version 1.0.0`.
+Resultado esperado: tres líneas `ok` y `version 1.1.0`.
 
 **5.4 Ensayo en los tres sistemas**
 
@@ -201,12 +238,14 @@ Resultado esperado: tres trabajos `build` en verde y `publish` omitido.
 
 ## Fase 6. Publicar una versión
 
-**6.1 Subir el número de versión**
+**6.1 Notas y número de versión**
+
+Agrega a `CHANGELOG.md` una sección `## 1.1.1`; de ahí salen las notas de la versión. Sin ella, la publicación se detiene. Compruébalo con `node scripts/release-notes.mjs 1.1.1`, que debe mostrar ese texto.
 
 ```powershell
-$Version = '1.0.1'
+$Version = '1.1.1'
 npm version $Version --no-git-tag-version
-git add package.json package-lock.json
+git add package.json package-lock.json CHANGELOG.md
 git commit -m "Version $Version"
 git push origin main
 ```
@@ -242,16 +281,16 @@ Resultado esperado, con siete instaladores y la lista de huellas:
 
 ```json
 {
-  "tag": "v1.0.1",
+  "tag": "v1.1.1",
   "draft": false,
   "files": [
-    "RDP-Manager-Pro-1.0.1-linux-amd64.deb",
-    "RDP-Manager-Pro-1.0.1-linux-x86_64.AppImage",
-    "RDP-Manager-Pro-1.0.1-mac-arm64.dmg",
-    "RDP-Manager-Pro-1.0.1-mac-x64.dmg",
-    "RDP-Manager-Pro-1.0.1-win-arm64.exe",
-    "RDP-Manager-Pro-1.0.1-win-x64.exe",
-    "RDP-Manager-Pro-1.0.1-win-x64.zip",
+    "RDP-Manager-Pro-1.1.1-linux-amd64.deb",
+    "RDP-Manager-Pro-1.1.1-linux-x86_64.AppImage",
+    "RDP-Manager-Pro-1.1.1-mac-arm64.dmg",
+    "RDP-Manager-Pro-1.1.1-mac-x64.dmg",
+    "RDP-Manager-Pro-1.1.1-win-arm64.exe",
+    "RDP-Manager-Pro-1.1.1-win-x64.exe",
+    "RDP-Manager-Pro-1.1.1-win-x64.zip",
     "SHA256SUMS.txt"
   ]
 }
@@ -286,4 +325,5 @@ gh release delete "v$Version" --repo $Repo --cleanup-tag
 | `src/main/files.ts` | SFTP, FTP y FTPS | `npm run test:e2e`, paso *download over SFTP* |
 | `src/main/tunnels.ts` | Túneles | `npm run test:e2e`, paso *local tunnel* |
 | `src/main/gateway.ts`, `rdcleanpath.ts` | Puente de RDP y VNC | `npm run test:e2e`, paso *RDP engine*; la sesión completa se prueba con un servidor RDP |
+| `src/main/web.ts`, `src/browser` | Acceso desde el navegador | `npm run test:browser` |
 | `electron-builder.yml` | Instaladores | `npm run test:packaged` |

@@ -1,11 +1,11 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net as enet, powerMonitor, protocol, safeStorage, session, shell, type WebContents } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net as enet, nativeImage, powerMonitor, protocol, safeStorage, session, shell, Tray, type WebContents } from 'electron';
 import { spawn } from 'node:child_process';
 import dgram from 'node:dgram';
 import { promises as fs, readFileSync, watchFile, writeFileSync, unwatchFile } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { newItem, parseQuick, uid, type Doc, type Item, type PromptReq, type PromptRes, type Rpc, type VaultStatus } from '../shared/types.ts';
+import { newItem, parseQuick, uid, type Doc, type Handoff, type Item, type PromptReq, type PromptRes, type Rpc, type VaultStatus } from '../shared/types.ts';
 import { emit, errText, type Ctx, type Peer } from './context.ts';
 import { Files } from './files.ts';
 import { Gateway } from './gateway.ts';
@@ -14,6 +14,7 @@ import { redact, resolveCreds } from './resolve.ts';
 import { askCreds, Cancelled, tcpConnect } from './ssh.ts';
 import { localItem, Terminals } from './terminals.ts';
 import { Tunnels } from './tunnels.ts';
+import { BrowserPeer, Web } from './web.ts';
 import { exportBackup, importBackup, Vault } from './vault.ts';
 
 if (process.env.RMP_DATA_DIR) app.setPath('userData', process.env.RMP_DATA_DIR);
@@ -36,7 +37,7 @@ const vault = new Vault(vaultPath(), {
 });
 
 const windows = new Set<BrowserWindow>();
-const peers = (): WebContents[] => [...windows].filter(w => !w.isDestroyed()).map(w => w.webContents);
+const peers = (): Peer[] => [...[...windows].filter(w => !w.isDestroyed()).map(w => w.webContents), ...web.peers];
 const need = (): Doc => { if (!vault.doc) throw new Error('The vault is locked'); return vault.doc; };
 const find = (id: string): Item => { const i = need().items.find(x => x.id === id) ?? temp.get(id); if (!i) throw new Error('The connection no longer exists'); return i; };
 /** Quick connections and local terminals that were never saved. */
@@ -105,7 +106,9 @@ const status = async (): Promise<VaultStatus> => {
   return { state: vault.doc ? 'open' : p.exists ? 'locked' : 'new', mode: p.mode, osAvailable: osAvailable(), path: vault.file };
 };
 
-function handle<K extends keyof Rpc>(ch: K, f: (peer: WebContents, ...a: Parameters<Rpc[K]>) => Promise<ReturnType<Rpc[K]>> | ReturnType<Rpc[K]>): void {
+const handlers = new Map<string, (peer: Peer, ...a: never[]) => unknown>();
+function handle<K extends keyof Rpc>(ch: K, f: (peer: Peer, ...a: Parameters<Rpc[K]>) => Promise<ReturnType<Rpc[K]>> | ReturnType<Rpc[K]>): void {
+  handlers.set(ch, f as never);
   ipcMain.handle(ch, async (e, ...a) => {
     if (!e.senderFrame || e.senderFrame !== e.sender.mainFrame || !e.senderFrame.url.startsWith('app://main/')) throw new Error('Forbidden');
     // Electron adds noise to thrown errors, so they travel as plain data.
@@ -116,7 +119,15 @@ function handle<K extends keyof Rpc>(ch: K, f: (peer: WebContents, ...a: Paramet
 /** Puts back the secrets the UI never had. Undefined means "not touched", an empty text means "remove". */
 const keep = <T extends { password?: string }>(next: T, old: T | undefined): T => ({ ...next, password: next.password === undefined ? old?.password : next.password });
 
-const winOf = (p: WebContents) => BrowserWindow.fromWebContents(p)!;
+/** File dialogs belong to a window. A browser picks and downloads files by itself. */
+const winOf = (p: Peer) => { const w = p instanceof BrowserPeer ? null : BrowserWindow.fromWebContents(p as WebContents); if (!w) throw new Error('Do this in the app window'); return w; };
+async function saveAs(p: Peer, name: string, data: string | Uint8Array): Promise<string | null> {
+  if (p instanceof BrowserPeer) { p.send('download', name, typeof data === 'string' ? new TextEncoder().encode(data) : data); return name; }
+  const r = await dialog.showSaveDialog(winOf(p), { defaultPath: name });
+  if (!r.filePath) return null;
+  await fs.writeFile(r.filePath, data, { mode: 0o600 });
+  return r.filePath;
+}
 
 
 function wire(): void {
@@ -278,15 +289,15 @@ function wire(): void {
   });
 
   let pending: { name: string; text: string } | null = null;
-  handle('io:import', async (p, pw) => {
-    if (!pw || !pending) {
+  handle('io:import', async (p, pw, file) => {
+    const read = (name: string, b: Buffer) => { pending = { name, text: b[0] === 0xff && b[1] === 0xfe ? b.toString('utf16le').replace(/^\uFEFF/, '') : b.toString('utf8') }; };
+    if (file) read(path.basename(file.name), Buffer.from(file.data));
+    else if (!pw || !pending) {
       const r = await dialog.showOpenDialog(winOf(p), { properties: ['openFile'], filters: [{ name: 'Connections', extensions: ['xml', 'rdg', 'rdp', 'csv', 'reg', 'mxtsessions', 'json', 'config', 'conf', 'txt'] }, { name: '*', extensions: ['*'] }] });
       if (!r.filePaths[0]) return null;
-      const b = await fs.readFile(r.filePaths[0]);
-      const utf16 = b[0] === 0xff && b[1] === 0xfe;
-      pending = { name: path.basename(r.filePaths[0]), text: utf16 ? b.toString('utf16le').replace(/^\uFEFF/, '') : b.toString('utf8') };
+      read(path.basename(r.filePaths[0]), await fs.readFile(r.filePaths[0]));
     }
-    const { name, text } = pending;
+    const { name, text } = pending!;
     if (/"format"\s*:\s*"rdp-manager-pro-backup"/.test(text.slice(0, 200))) {
       if (!pw) return { items: [], warnings: [], needsPassword: true };
       const b = await importBackup(text, pw), d = need(), now = Date.now();
@@ -317,34 +328,105 @@ function wire(): void {
   handle('io:export', async (p, kind, pw) => {
     const body = kind === 'csv' ? '\uFEFF' + toCsv(need().items) : await exportBackup(need(), pw ?? '');
     const day = new Date().toISOString().slice(0, 10);
-    const r = await dialog.showSaveDialog(winOf(p), { defaultPath: kind === 'csv' ? `connections-${day}.csv` : `rdp-manager-pro-backup-${day}.json` });
-    if (!r.filePath) return null;
-    await fs.writeFile(r.filePath, body, { mode: 0o600 });
-    return r.filePath;
+    return saveAs(p, kind === 'csv' ? `connections-${day}.csv` : `rdp-manager-pro-backup-${day}.json`, body);
   });
 
   handle('prompt:answer', (_p, id, r) => { prompts.get(id)?.done(r); prompts.delete(id); });
   handle('app:openWindow', (_p, id) => { find(id); void createWindow(id); });
   handle('app:external', async (_p, u) => { if (/^https?:\/\//i.test(u)) await shell.openExternal(u); });
   handle('app:version', () => app.getVersion());
-  handle('app:saveFile', async (p, name, data) => {
-    const r = await dialog.showSaveDialog(winOf(p), { defaultPath: path.basename(name) });
-    if (!r.filePath) return null;
-    await fs.writeFile(r.filePath, data);
-    return r.filePath;
+  handle('app:saveFile', (p, name, data) => saveAs(p, path.basename(name), data));
+  handle('app:handoff', p => { const k = p instanceof BrowserPeer ? 'web' : 'app', h = handoff[k]; handoff[k] = undefined; return h ?? null; });
+  handle('web:state', () => web.state());
+  handle('web:open', async (p, h) => {
+    await web.start();
+    handoff.web = h;
+    await shell.openExternal(web.invite());
+    if (!(p instanceof BrowserPeer)) winOf(p).minimize();
+  });
+  handle('web:leave', async (_p, h) => { handoff.app = h; if (!await showWindow()) for (const w of windows) emit(w.webContents, 'handoff'); });
+  handle('web:background', async (_p, on) => { if (on) await web.start(); web.setBackground(on); await startWithSystem(on); return web.state(); });
+  handle('web:off', async () => { await startWithSystem(false); if (!windows.size) await showWindow(); web.stop(); return web.state(); });
+  handle('web:revoke', (_p, id) => { web.revoke(id); return web.state(); });
+  handle('fs:stage', async (p, at, name, data) => {
+    if (!(p instanceof BrowserPeer)) throw new Error('Forbidden');
+    const mine = staged.get(p) ?? new Set<string>(); staged.set(p, mine);
+    const f = at ?? path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'rmp-up-')), path.basename(name) || 'file');
+    if (at && !mine.has(at)) throw new Error('Forbidden');
+    mine.add(f);
+    await fs.appendFile(f, data, { mode: 0o600 });
+    return f;
   });
   handle('clip:read', () => clipboard.readText());
   handle('clip:write', (_p, t) => clipboard.writeText(t));
   // Registers a connection that is not saved, so it can be opened like any other.
-  ipcMain.handle('quick', (e, text: string) => {
-    if (e.senderFrame !== e.sender.mainFrame || !e.senderFrame?.url.startsWith('app://main/') || !vault.doc) return null;
-    const i = parseQuick(String(text));
+  const quick = (text: unknown) => {
+    const i = vault.doc ? parseQuick(String(text)) : null;
     if (i) temp.set(i.id, i);
     return i ? newItem(i) : null;
-  });
+  };
+  handlers.set('quick', (_p, text) => quick(text));
+  ipcMain.handle('quick', (e, text: string) => e.senderFrame !== e.sender.mainFrame || !e.senderFrame?.url.startsWith('app://main/') ? null : quick(text));
 }
 
 const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws://127.0.0.1:*; frame-src 'none'; base-uri 'none'; form-action 'none'";
+
+/** Ends everything a window or browser tab had open. */
+function leave(p: Peer): void {
+  terms.closeFor(p); files.closeFor(p);
+  for (const [k, x] of prompts) if (x.to === p) { x.done(null); prompts.delete(k); }
+}
+/** Files dropped on a browser, kept only while its tab is open. */
+const staged = new WeakMap<Peer, Set<string>>();
+const handoff: { app?: Handoff; web?: Handoff } = {};
+const web = new Web({
+  file: path.join(app.getPath('userData'), 'browser.json'), root: path.join(import.meta.dirname, '../renderer'), csp: CSP, platform: process.platform, version: app.getVersion(),
+  call: async (p, ch, args) => { const f = handlers.get(ch); if (!f) throw new Error('Unknown call'); return f(p, ...args as never[]); },
+  approve: async (name, code) => {
+    const es = (vault.doc?.settings.lang ?? app.getLocale()).startsWith('es');
+    app.focus({ steal: true });
+    const r = await dialog.showMessageBox({
+      type: 'question', title: 'RDP Manager Pro', message: es ? `¿Dejar entrar a ${name}?` : `Let ${name} in?`,
+      detail: es ? `Podrá usar todas tus conexiones desde este equipo. Permítelo solo si lo acabas de pedir y el navegador muestra el número ${code}.` : `It will be able to use all your connections from this computer. Allow it only if you just asked for it and the browser shows the number ${code}.`,
+      buttons: es ? ['No permitir', 'Permitir'] : ['Do not allow', 'Allow'], defaultId: 0, cancelId: 0, noLink: true,
+    });
+    return r.response === 1;
+  },
+  gone: p => { leave(p); for (const f of staged.get(p) ?? []) void fs.rm(path.dirname(f), { recursive: true, force: true }); },
+  changed: () => { for (const p of peers()) emit(p, 'web', web.state()); tray(); },
+});
+
+let icon: Tray | undefined;
+function tray(): void {
+  if (!web.on) { icon?.destroy(); icon = undefined; return; }
+  if (icon) return;
+  try { icon = new Tray(nativeImage.createFromPath(path.join(import.meta.dirname, '../renderer/icon.png')).resize({ width: process.platform === 'darwin' ? 18 : 24 })); } catch { return; }
+  const es = app.getLocale().startsWith('es');
+  icon.setToolTip('RDP Manager Pro');
+  icon.setContextMenu(Menu.buildFromTemplate([
+    { label: es ? 'Abrir en el navegador' : 'Open in the browser', click: () => void shell.openExternal(web.invite()) },
+    { label: es ? 'Abrir la ventana' : 'Open the window', click: () => void showWindow() },
+    { type: 'separator' }, { label: es ? 'Salir' : 'Quit', click: () => app.quit() },
+  ]));
+  icon.on('click', () => { if (process.platform !== 'darwin') void showWindow(); });
+}
+/** Brings the window back. True if it had to be created. */
+async function showWindow(): Promise<boolean> {
+  const w = [...windows][0];
+  if (!w) { await createWindow(); return true; }
+  if (w.isMinimized()) w.restore();
+  w.show(); w.focus();
+  return false;
+}
+async function startWithSystem(on: boolean): Promise<void> {
+  if (!app.isPackaged) return;
+  if (process.platform !== 'linux') { app.setLoginItemSettings({ openAtLogin: on, args: ['--background'] }); return; }
+  const dir = path.join(app.getPath('appData'), 'autostart'), f = path.join(dir, 'rdp-manager-pro.desktop');
+  if (!on) { await fs.rm(f, { force: true }); return; }
+  await fs.mkdir(dir, { recursive: true });
+  const exe = (process.env.APPIMAGE ?? process.execPath).replace(/(["`$\\])/g, '\\$1');
+  await fs.writeFile(f, `[Desktop Entry]\nType=Application\nName=RDP Manager Pro\nExec="${exe}" --background\nX-GNOME-Autostart-enabled=true\n`);
+}
 
 async function createWindow(solo?: string): Promise<BrowserWindow> {
   const mac = process.platform === 'darwin';
@@ -357,10 +439,7 @@ async function createWindow(solo?: string): Promise<BrowserWindow> {
   });
   windows.add(w);
   const wc = w.webContents;
-  const gone = () => {
-    terms.closeFor(wc); files.closeFor(wc);
-    for (const [k, p] of prompts) if (p.to === wc) { p.done(null); prompts.delete(k); }
-  };
+  const gone = () => leave(wc);
   w.once('ready-to-show', () => w.show());
   wc.on('destroyed', gone); wc.on('render-process-gone', gone);
   w.on('closed', () => windows.delete(w));
@@ -379,14 +458,16 @@ app.on('web-contents-created', (_e, wc) => {
   if (wc.getType() !== 'webview') return;
   wc.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) void wc.loadURL(url); return { action: 'deny' }; });
 });
-app.on('second-instance', () => { const w = [...windows][0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
-app.on('window-all-closed', () => app.quit());
+app.on('second-instance', (_e, argv) => { if (!argv.includes('--background')) void showWindow(); });
+// With browser access on, the app keeps serving it from the tray.
+app.on('window-all-closed', () => { if (!web.on) app.quit(); });
 app.on('activate', () => { if (!windows.size) void createWindow(); });
 let quitting = false;
 app.on('before-quit', e => {
   if (quitting) return;
   e.preventDefault(); quitting = true;
   // Pending writes finish before leaving.
+  web.stop(false);
   void lock().catch(() => {}).finally(() => app.quit());
 });
 
@@ -408,5 +489,7 @@ void app.whenReady().then(async () => {
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   wire();
   await gateway.listen();
-  await createWindow();
+  if (web.wanted) await web.start().catch(() => {});
+  const hidden = process.argv.includes('--background') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin);
+  if (!hidden || !web.on) await createWindow();
 });

@@ -1,13 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ExternalLink, RotateCw } from 'lucide-react';
-import { call, L } from '../bridge.ts';
+import { call, inBrowser, L } from '../bridge.ts';
 import { fail, patchTab, type Tab } from '../store.ts';
 import { IconBtn } from '../ui/kit.tsx';
 
+const address = ({ item }: Tab) => item.options.url || `${item.port === 443 || item.port === 8443 ? 'https' : 'http'}://${item.host}${[80, 443].includes(item.port) ? '' : `:${item.port}`}`;
+export const WebPane = ({ tab }: { tab: Tab }) => inBrowser ? <Outside tab={tab} /> : <Inside tab={tab} />;
+
+/** Most consoles refuse to be shown inside another page, so in a browser they get a tab of their own. */
+function Outside({ tab }: { tab: Tab }) {
+  const url = address(tab), safe = /^https?:\/\//i.test(url), go = () => { if (safe) window.open(url, '_blank', 'noopener'); };
+  useEffect(() => { go(); patchTab(tab.id, { state: 'open' }); }, [tab.id, tab.nonce]);
+  return <div className="cover"><h3>{L('Se abre en su propia pestaña', 'Opens in its own tab')}</h3><p>{url}</p><div className="row"><button type="button" className="primary" onClick={go}><ExternalLink size={14} />{L('Abrir otra vez', 'Open again')}</button></div></div>;
+}
+
 interface WebviewEl extends HTMLElement { src: string; goBack(): void; goForward(): void; reload(): void; loadURL(u: string): Promise<void>; getURL(): string }
-export function WebPane({ tab }: { tab: Tab }) {
+function Inside({ tab }: { tab: Tab }) {
   const host = useRef<HTMLDivElement>(null), view = useRef<WebviewEl>(null);
-  const { item } = tab, first = item.options.url || `${item.port === 443 || item.port === 8443 ? 'https' : 'http'}://${item.host}${[80, 443].includes(item.port) ? '' : `:${item.port}`}`;
+  const first = address(tab);
   const [url, setUrl] = useState(first), [err, setErr] = useState('');
   useEffect(() => {
     const w = document.createElement('webview') as WebviewEl;

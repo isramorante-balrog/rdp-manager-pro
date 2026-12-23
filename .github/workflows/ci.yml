@@ -20,7 +20,8 @@ jobs:
       - run: npm run build
       - name: End to end (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:e2e
+        run: xvfb-run -a npm run test:e2e && xvfb-run -a npm run test:browser
       - name: End to end
         if: runner.os != 'Linux'
-        run: npm run test:e2e
+        shell: bash
+        run: npm run test:e2e && npm run test:browser

@@ -2,16 +2,19 @@ import type { Events, Item, Lang, Rpc } from '../shared/types.ts';
 
 interface Bridge {
   platform: string;
+  /** True in a normal browser, missing in the app window. */
+  browser?: boolean;
   call(ch: string, ...a: unknown[]): Promise<{ ok: true; value: unknown } | { ok: false; error: string }>;
   quick(text: string): Promise<Item | null>;
   on(ch: string, f: (...a: never[]) => void): () => void;
-  pathOf(f: File): string;
+  pathOf(f: File): Promise<string>;
 }
 declare global { interface Window { bridge: Bridge } }
 
 export const platform = window.bridge.platform;
 export const isMac = platform === 'darwin';
-export const pathOf = (f: File): string => window.bridge.pathOf(f);
+export const inBrowser = !!window.bridge.browser;
+export const pathOf = (f: File): Promise<string> => window.bridge.pathOf(f);
 export const quick = (t: string): Promise<Item | null> => window.bridge.quick(t);
 
 export async function call<K extends keyof Rpc>(ch: K, ...a: Parameters<Rpc[K]>): Promise<ReturnType<Rpc[K]>> {
@@ -61,6 +64,8 @@ const ES: [RegExp, string][] = [
   [/^Key files are not copied/, 'Los archivos de llave no se copian. Funcionan con el agente SSH, o cárgalos como credencial guardada.'],
   [/^MobaXterm does not export/, 'MobaXterm no exporta contraseñas; se pedirán al conectar.'],
   [/^(\d+) passwords are tied/, '$1 contraseñas están ligadas al usuario de Windows que las guardó y no se pueden importar.'],
+  [/Do this in the app window/, 'Haz esto desde la ventana de la aplicación.'],
+  [/^The app is not running$/, 'RDP Manager Pro no está abierto.'],
   [/uses an RD Gateway/, 'Esta conexión usa RD Gateway: ábrela con el cliente nativo o llega a ella con un salto SSH.'],
 ];
 export function explain(e: unknown): string {

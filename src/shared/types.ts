@@ -160,6 +160,10 @@ export type PromptReq =
   | { type: 'interactive'; host: string; title: string; prompts: { prompt: string; echo: boolean }[] };
 export type PromptRes = null | { trust?: 'once' | 'always'; username?: string; password?: string; answers?: string[] };
 
+/** Open sessions on their way from the app window to the browser or back. */
+export interface Handoff { tabs: { item: Item; as: Protocol }[]; layout: string }
+export interface WebAccess { on: boolean; url: string; background: boolean; browsers: { id: string; name: string; addedAt: number; lastUsed: number; connected: boolean }[] }
+
 export interface ImportResult { items: Item[]; warnings: string[]; needsPassword?: boolean }
 
 export interface Rpc {
@@ -205,11 +209,19 @@ export interface Rpc {
   'tunnel:states': () => TunnelState[];
   'net:probe': (ids: string[]) => Record<string, number>;
   'net:wake': (id: string) => void;
-  'io:import': (password?: string) => ImportResult | null;
+  'io:import': (password?: string, file?: { name: string; data: Uint8Array }) => ImportResult | null;
   'io:export': (kind: 'backup' | 'csv', password?: string) => string | null;
   'io:sshConfig': () => ImportResult;
   'prompt:answer': (id: string, res: PromptRes) => void;
   'app:openWindow': (itemId: string) => void;
+  'app:handoff': () => Handoff | null;
+  'web:state': () => WebAccess;
+  'web:open': (h: Handoff) => void;
+  'web:leave': (h: Handoff) => void;
+  'web:background': (on: boolean) => WebAccess;
+  'web:off': () => WebAccess;
+  'web:revoke': (id: string) => WebAccess;
+  'fs:stage': (path: string | undefined, name: string, data: Uint8Array) => string;
   'app:external': (url: string) => void;
   'app:version': () => string;
   'app:saveFile': (name: string, data: Uint8Array) => string | null;
@@ -227,6 +239,8 @@ export interface Events {
   'prompt': [id: string, req: PromptReq];
   'doc': [doc: Doc];
   'locked': [];
+  'handoff': [];
+  'web': [s: WebAccess];
 }
 
 export const uid = (): string => globalThis.crypto.randomUUID();

@@ -10,6 +10,7 @@
 |---|---|
 | **Protocolos** | RDP, VNC, SSH, Telnet, SFTP, FTP, FTPS, terminal local y consolas web |
 | **Sesiones** | Pestañas sin límite, vista de 1, 2 o 4 sesiones y ventanas adicionales |
+| **Navegador** | La misma interfaz en tu navegador, en una dirección local fija, con un botón para pasar de un lado al otro |
 | **RDP** | NLA, resolución que se ajusta a la ventana, portapapeles de texto y archivos en ambos sentidos, capturas, botón para abrir la conexión en el cliente nativo |
 | **SSH** | Contraseña, llave o agente, saltos encadenados, CPU, RAM y disco del servidor en vivo, registro de sesión, escribir en varias terminales a la vez |
 | **Túneles** | Locales, remotos y SOCKS5, sin límite y con inicio automático |
@@ -22,6 +23,18 @@
 No hay cuenta, telemetría, publicidad ni versión de pago.
 
 ![Archivos por SFTP](docs/img/archivos.png)
+
+## Desde el navegador
+
+![La misma interfaz dentro del navegador](docs/img/navegador.png)
+
+1. Pulsa **Ir al navegador** en la barra superior y confirma. Tus sesiones abiertas se vuelven a conectar en el navegador.
+2. Guarda `http://127.0.0.1:7345/` en favoritos para entrar directo la próxima vez.
+3. Marca *Iniciar con el equipo, en segundo plano* si quieres que la dirección responda siempre. Sin eso, la aplicación tiene que estar abierta.
+
+Al cerrar la ventana, la aplicación sigue en la bandeja del sistema mientras el acceso esté activo. Solo responde a este equipo y a los navegadores que apruebes. En el navegador, `Ctrl+W`, `Ctrl+T` y `Ctrl+N` los toma el propio navegador; en Chrome y Edge, la pantalla completa los envía a la sesión.
+
+Consulta los cambios de cada versión en [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalación
 
@@ -65,6 +78,7 @@ npm ci            # dependencias
 npm start         # compilar y abrir
 npm run check     # tipos, estilo y pruebas unitarias
 npm run test:e2e  # la aplicación real contra un servidor SSH de prueba
+npm run test:browser  # la interfaz dentro de Chrome
 npm run dist      # instaladores en release/
 ```
 

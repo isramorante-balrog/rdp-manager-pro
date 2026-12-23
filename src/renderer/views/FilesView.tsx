@@ -90,8 +90,8 @@ function Pane({ side, sid, first, report, send, receive, edit }: { side: Side; s
     e.preventDefault(); e.stopPropagation(); setOver(false);
     const own = e.dataTransfer.getData(DRAG);
     if (own) { const d = JSON.parse(own) as { sid: string; side: Side; items: { path: string; dir: boolean }[] }; if (d.sid === sid && d.side !== side) receive(d.items, dest); return; }
-    const f = [...e.dataTransfer.files].map(pathOf).filter(Boolean);
-    if (f.length && side === 'remote') receive(f.map(p => ({ path: p, dir: false })), dest);
+    const f = [...e.dataTransfer.files];
+    if (f.length && side === 'remote') Promise.all(f.map(pathOf)).then(l => { const ok = l.filter(Boolean); if (ok.length) receive(ok.map(p => ({ path: p, dir: false })), dest); }, () => toast(L('No se pudo leer lo que soltaste. Desde el navegador suelta archivos, no carpetas.', 'What you dropped could not be read. From the browser drop files, not folders.'), 'error'));
   };
   const keys = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement).tagName === 'INPUT') return;

@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
-const EVENTS = ['term:data', 'term:state', 'term:stats', 'fs:state', 'transfer', 'tunnel', 'prompt', 'doc', 'locked'];
-const CALL = /^(vault|doc|secret|term|desk|fs|tunnel|net|io|prompt|app|clip):[A-Za-z]+$/;
+const EVENTS = ['term:data', 'term:state', 'term:stats', 'fs:state', 'transfer', 'tunnel', 'prompt', 'doc', 'locked', 'handoff', 'web'];
+const CALL = /^(vault|doc|secret|term|desk|fs|tunnel|net|io|prompt|app|clip|web):[A-Za-z]+$/;
 
 contextBridge.exposeInMainWorld('bridge', {
   platform: process.platform,
@@ -16,5 +16,5 @@ contextBridge.exposeInMainWorld('bridge', {
     ipcRenderer.on(ch, h);
     return () => { ipcRenderer.off(ch, h); };
   },
-  pathOf: (f: File) => webUtils.getPathForFile(f),
+  pathOf: async (f: File) => webUtils.getPathForFile(f),
 });

@@ -1,7 +1,7 @@
 {
   "name": "rdp-manager-pro",
   "productName": "RDP Manager Pro",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Free and open source multi-protocol remote connection manager: RDP, VNC, SSH, Telnet, SFTP, FTP/FTPS.",
   "license": "MIT",
   "author": {
@@ -64,7 +64,8 @@
     "dist": "npm run build && electron-builder --publish never",
     "notices": "node scripts/notices.mjs",
     "test:packaged": "node test/e2e/packaged.mjs",
-    "postinstall": "node scripts/postinstall.mjs"
+    "postinstall": "node scripts/postinstall.mjs",
+    "test:browser": "node test/e2e/browser.mjs"
   },
   "desktopName": "rdp-manager-pro.desktop"
 }

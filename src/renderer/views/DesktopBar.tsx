@@ -18,7 +18,7 @@ export function DesktopBar({ tab, scale, setScale, shot, keys }: { tab: Tab; sca
     <IconBtn label={L('Resolución dinámica', 'Dynamic resolution')} on={scale === 'dynamic'} onClick={() => setScale('dynamic')}><Scan size={15} /></IconBtn>
     <IconBtn label={L('Tamaño real', 'Actual size')} on={scale === 'actual'} onClick={() => setScale('actual')}><Expand size={15} /></IconBtn>
     <IconBtn label={L('Captura de pantalla', 'Screenshot')} onClick={snap}><Camera size={15} /></IconBtn>
-    <IconBtn label={L('Pantalla completa', 'Full screen')} on={zen} onClick={() => { if (zen) void document.exitFullscreen(); else document.documentElement.requestFullscreen().then(() => set({ zen: true }), fail); }}><Maximize size={15} /></IconBtn>
+    <IconBtn label={L('Pantalla completa', 'Full screen')} on={zen} onClick={() => { if (zen) void document.exitFullscreen(); else document.documentElement.requestFullscreen().then(() => { set({ zen: true }); void (navigator as { keyboard?: { lock?(): Promise<void> } }).keyboard?.lock?.().catch(() => {}); }, fail); }}><Maximize size={15} /></IconBtn>
   </div>;
 }
 
