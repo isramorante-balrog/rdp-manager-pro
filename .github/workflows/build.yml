@@ -1,0 +1,57 @@
+# One system of a release: build, check the program, check that an older version can update to it.
+name: Build one system
+on:
+  workflow_call:
+    inputs:
+      os: { type: string, required: true }
+      exe: { type: string, required: true }
+      run: { type: string, default: "" }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - name: The tag must match package.json
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME" && node scripts/release-notes.mjs "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm run check
+      - run: npm run dist
+      - name: Check the packaged program
+        shell: bash
+        run: ${{ inputs.run }} node test/e2e/packaged.mjs "${{ inputs.exe }}"
+      # Builds an older version and lets it update itself to this one, as a person would.
+      - name: Check the automatic update (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y libfuse2
+          npx electron-builder --linux AppImage --x64 --publish never -c.compression=store -c.extraMetadata.version=0.0.1 -c.directories.output=release-old
+          xvfb-run -a npm run test:update -- "$(ls $PWD/release-old/*.AppImage)" "$(ls $PWD/release/*.AppImage)"
+      - name: Check the automatic update (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npx electron-builder --win nsis --x64 --publish never '-c.compression=store' '-c.extraMetadata.version=0.0.1' '-c.directories.output=release-old'
+          Start-Process (Get-Item release-old/*win-x64.exe) -ArgumentList '/S' -Wait
+          $Exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'RDP Manager Pro.exe' | Select-Object -First 1
+          npm run test:update -- $Exe.FullName (Get-Item release/*win-x64.exe).FullName
+      - name: Check the automatic update (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          npx electron-builder --mac --dir --x64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=release-old
+          npm run test:update -- "$PWD/release-old/mac/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro" "$(ls $PWD/release/*mac-x64.dmg)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            release/*.exe
+            release/*.zip
+            release/*.dmg
+            release/*.AppImage
+            release/*.deb

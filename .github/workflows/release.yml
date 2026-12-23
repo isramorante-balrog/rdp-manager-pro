@@ -1,83 +1,41 @@
 # Builds, checks and publishes the installers. A tag such as v1.0.0 publishes; a manual run only builds.
+# macOS goes apart because GitHub often has no free machine: Windows and Linux do not wait for it.
 name: Release
 on:
   push: { tags: ["v*"] }
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # The oldest Linux image keeps the native module compatible with older distributions.
-          - { os: ubuntu-22.04, exe: release/linux-unpacked/rdp-manager-pro, run: xvfb-run -a }
-          - { os: windows-latest, exe: "release/win-unpacked/RDP Manager Pro.exe", run: "" }
-          # GitHub often has no Apple Silicon machine free. The Intel one builds both files and CI covers Apple Silicon.
-          - { os: macos-15-intel, exe: "release/mac/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro", run: "" }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - name: The tag must match package.json
-        if: github.ref_type == 'tag'
-        shell: bash
-        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME" && node scripts/release-notes.mjs "$GITHUB_REF_NAME"
-      - run: npm ci
-      - run: npm run check
-      - run: npm run dist
-      - name: Check the packaged program
-        shell: bash
-        run: ${{ matrix.run }} node test/e2e/packaged.mjs "${{ matrix.exe }}"
-      # Builds an older version and lets it update itself to this one, as a person would.
-      - name: Check the automatic update (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update && sudo apt-get install -y libfuse2
-          npx electron-builder --linux AppImage --x64 --publish never -c.compression=store -c.extraMetadata.version=0.0.1 -c.directories.output=release-old
-          xvfb-run -a npm run test:update -- "$(ls $PWD/release-old/*.AppImage)" "$(ls $PWD/release/*.AppImage)"
-      - name: Check the automatic update (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          npx electron-builder --win nsis --x64 --publish never '-c.compression=store' '-c.extraMetadata.version=0.0.1' '-c.directories.output=release-old'
-          Start-Process (Get-Item release-old/*win-x64.exe) -ArgumentList '/S' -Wait
-          $Exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'RDP Manager Pro.exe' | Select-Object -First 1
-          npm run test:update -- $Exe.FullName (Get-Item release/*win-x64.exe).FullName
-      - name: Check the automatic update (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          npx electron-builder --mac --dir --x64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=release-old
-          npm run test:update -- "$PWD/release-old/mac/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro" "$(ls $PWD/release/*mac-x64.dmg)"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: installers-${{ runner.os }}
-          if-no-files-found: error
-          path: |
-            release/*.exe
-            release/*.zip
-            release/*.dmg
-            release/*.AppImage
-            release/*.deb
+  windows:
+    uses: ./.github/workflows/build.yml
+    with: { os: windows-latest, exe: "release/win-unpacked/RDP Manager Pro.exe" }
+  linux:
+    uses: ./.github/workflows/build.yml
+    # The oldest Linux image keeps the native module compatible with older distributions.
+    with: { os: ubuntu-22.04, exe: release/linux-unpacked/rdp-manager-pro, run: xvfb-run -a }
+  macos:
+    uses: ./.github/workflows/build.yml
+    # Intel machines build both files. CI covers Apple Silicon.
+    with: { os: macos-15-intel, exe: "release/mac/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro" }
   publish:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [windows, linux]
     runs-on: ubuntu-latest
     permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { path: files, merge-multiple: true }
-      - run: cd files && sha256sum * | tee SHA256SUMS.txt
-      - env: { GH_TOKEN: "${{ github.token }}" }
-        # A release made on the website already exists by now and only needs its files and, if empty, its notes.
-        run: |
-          node scripts/release-notes.mjs "$GITHUB_REF_NAME" > notes.md
-          if body=$(gh release view "$GITHUB_REF_NAME" --json body --jq .body 2>/dev/null); then
-            [ -n "$body" ] || gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
-          else
-            gh release create "$GITHUB_REF_NAME" --title "RDP Manager Pro ${GITHUB_REF_NAME#v}" --notes-file notes.md
-          fi
-          gh release upload "$GITHUB_REF_NAME" files/* --clobber
+        with: { path: files, merge-multiple: true, pattern: "installers-[LW]*" }
+      - run: bash scripts/publish.sh "$GITHUB_REF_NAME" files
+  publish-macos:
+    if: github.ref_type == 'tag'
+    needs: [macos, publish]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: files, name: installers-macOS }
+      - run: bash scripts/publish.sh "$GITHUB_REF_NAME" files

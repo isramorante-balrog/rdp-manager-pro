@@ -264,7 +264,7 @@ gh run watch $RunId --repo $Repo --exit-status
 | `--workflow`, `--limit` | Localizan la ejecución que acabas de lanzar |
 | `--exit-status` | Devuelve error si la ejecución falla |
 
-Resultado esperado: tres trabajos `build` en verde y `publish` omitido.
+Resultado esperado: `windows`, `linux` y `macos` en verde, y los dos `publish` omitidos.
 
 ## Fase 6. Publicar una versión
 
@@ -291,9 +291,9 @@ git tag "v$Version"
 git push origin "v$Version"
 ```
 
-También puedes hacerlo desde la web: *Releases*, *Draft a new release*, escribe la etiqueta y pulsa *Publish release*. En ambos casos GitHub tarda unos 10 minutos en construir, probar y adjuntar los instaladores; si una prueba falla no adjunta ninguno.
+También puedes hacerlo desde la web: *Releases*, *Draft a new release*, escribe la etiqueta y pulsa *Publish release*. En ambos casos GitHub tarda unos 10 minutos en construir, probar y adjuntar los instaladores; si falla una prueba de Windows o Linux no adjunta ninguno.
 
-Si GitHub no tiene una máquina macOS libre, cancela esa parte y no se adjunta nada. Puedes relanzarla con `gh run rerun $RunId --failed --repo $Repo`, o adjuntar los instaladores de un ensayo (5.4) que haya pasado en ese mismo commit:
+Windows y Linux se publican sin esperar a macOS. Si GitHub no tiene una máquina macOS libre, cancela esa parte. Puedes relanzarla con `gh run rerun $RunId --failed --repo $Repo`, o adjuntar los instaladores de un ensayo (5.4) que haya pasado en ese mismo commit:
 
 ```powershell
 gh workflow run attach.yml --repo $Repo -f tag="v$Version" -f run=$RunId
