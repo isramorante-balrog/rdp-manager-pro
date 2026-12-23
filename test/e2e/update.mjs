@@ -28,7 +28,11 @@ mkdirSync(data, { recursive: true });
 writeFileSync(path.join(data, 'browser.json'), JSON.stringify({ on: true, port: 7391, background: false, browsers: [] }));
 const env = { ...process.env, RMP_UPDATE_URL: `http://127.0.0.1:${server.address().port}`, APPIMAGE_EXTRACT_AND_RUN: '1', ...(win ? {} : { RMP_DATA_DIR: data }) };
 delete env.ELECTRON_RUN_AS_NODE;
-const child = spawn(exe, ['--remote-debugging-port=7392', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], { env, stdio: 'ignore', detached: true });
+// Every macOS build has a different signature, so the system asks a person before one reads the key another one saved.
+// Nobody can answer here: start with no saved key, and keep the older build from saving one.
+const mac = process.platform === 'darwin';
+if (mac && process.env.CI) await new Promise(r => execFile('security', ['delete-generic-password', '-s', 'RDP Manager Pro Safe Storage'], r));
+const child = spawn(exe, ['--remote-debugging-port=7392', ...(process.platform === 'linux' ? ['--no-sandbox'] : mac ? ['--use-mock-keychain'] : [])], { env, stdio: 'ignore', detached: true });
 child.on('error', e => { console.log('FAIL start:', e.message); process.exit(1); });
 let browser;
 for (let i = 0; i < 80 && !browser; i++) { try { browser = await chromium.connectOverCDP('http://127.0.0.1:7392'); } catch { await sleep(500); } }
