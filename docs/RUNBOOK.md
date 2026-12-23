@@ -30,7 +30,7 @@ Resultado esperado: `✓ Logged in to github.com account <tu usuario>`. Si no ap
 
 ```powershell
 $Repo   = 'isramorante-balrog/rdp-manager-pro'
-$Tag    = 'v1.2.0'
+$Tag    = 'v1.2.1'
 $Folder = Join-Path $HOME 'Downloads' "rdp-manager-pro-$Tag"
 New-Item -ItemType Directory -Path $Folder -Force | Out-Null
 gh release download $Tag --repo $Repo --pattern '*win-x64.exe' --pattern 'SHA256SUMS.txt' --dir $Folder
@@ -149,7 +149,7 @@ $Repo = 'isramorante-balrog/rdp-manager-pro'
 (Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest").tag_name
 ```
 
-`-Uri` es la misma dirección que consulta la aplicación. Resultado esperado: `v1.2.0` o posterior.
+`-Uri` es la misma dirección que consulta la aplicación. Resultado esperado: `v1.2.1` o posterior.
 
 **2C.2 Instalar.** Pulsa *Actualizar* en la barra superior y lee las novedades.
 
@@ -235,7 +235,7 @@ npm run test:packaged -- $Exe.FullName
 
 `npm run dist` usa `--publish never`, así que nunca sube nada. El argumento de `test:packaged` es el ejecutable: en Linux `release/linux-unpacked/rdp-manager-pro`; en macOS con Apple Silicon `release/mac-arm64/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro`.
 
-Resultado esperado: tres líneas `ok` y `version 1.2.0`.
+Resultado esperado: tres líneas `ok` y `version 1.2.1`.
 
 **5.3B Probar la actualización automática**
 
@@ -270,10 +270,10 @@ Resultado esperado: `windows`, `linux` y `macos` en verde, y los dos `publish` o
 
 **6.1 Notas y número de versión**
 
-Agrega a `CHANGELOG.md` una sección `## 1.2.1`; de ahí salen las notas de la versión. Sin ella, la publicación se detiene. Compruébalo con `node scripts/release-notes.mjs 1.2.1`, que debe mostrar ese texto.
+Agrega a `CHANGELOG.md` una sección `## 1.2.2`; de ahí salen las notas de la versión. Sin ella, la publicación se detiene. Compruébalo con `node scripts/release-notes.mjs 1.2.2`, que debe mostrar ese texto.
 
 ```powershell
-$Version = '1.2.1'
+$Version = '1.2.2'
 npm version $Version --no-git-tag-version
 git add package.json package-lock.json CHANGELOG.md
 git commit -m "Version $Version"
@@ -311,16 +311,16 @@ Resultado esperado, con siete instaladores y la lista de huellas:
 
 ```json
 {
-  "tag": "v1.2.1",
+  "tag": "v1.2.2",
   "draft": false,
   "files": [
-    "RDP-Manager-Pro-1.2.1-linux-amd64.deb",
-    "RDP-Manager-Pro-1.2.1-linux-x86_64.AppImage",
-    "RDP-Manager-Pro-1.2.1-mac-arm64.dmg",
-    "RDP-Manager-Pro-1.2.1-mac-x64.dmg",
-    "RDP-Manager-Pro-1.2.1-win-arm64.exe",
-    "RDP-Manager-Pro-1.2.1-win-x64.exe",
-    "RDP-Manager-Pro-1.2.1-win-x64.zip",
+    "RDP-Manager-Pro-1.2.2-linux-amd64.deb",
+    "RDP-Manager-Pro-1.2.2-linux-x86_64.AppImage",
+    "RDP-Manager-Pro-1.2.2-mac-arm64.dmg",
+    "RDP-Manager-Pro-1.2.2-mac-x64.dmg",
+    "RDP-Manager-Pro-1.2.2-win-arm64.exe",
+    "RDP-Manager-Pro-1.2.2-win-x64.exe",
+    "RDP-Manager-Pro-1.2.2-win-x64.zip",
     "SHA256SUMS.txt"
   ]
 }

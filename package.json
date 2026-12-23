@@ -1,7 +1,7 @@
 {
   "name": "rdp-manager-pro",
   "productName": "RDP Manager Pro",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Free and open source multi-protocol remote connection manager: RDP, VNC, SSH, Telnet, SFTP, FTP/FTPS.",
   "license": "MIT",
   "author": {
