@@ -13,7 +13,8 @@ jobs:
           # The oldest Linux image keeps the native module compatible with older distributions.
           - { os: ubuntu-22.04, exe: release/linux-unpacked/rdp-manager-pro, run: xvfb-run -a }
           - { os: windows-latest, exe: "release/win-unpacked/RDP Manager Pro.exe", run: "" }
-          - { os: macos-latest, exe: "release/mac-arm64/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro", run: "" }
+          # GitHub often has no Apple Silicon machine free. The Intel one builds both files and CI covers Apple Silicon.
+          - { os: macos-15-intel, exe: "release/mac/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro", run: "" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -41,15 +42,15 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          npx electron-builder --win nsis --x64 --publish never -c.compression=store '-c.extraMetadata.version=0.0.1' '-c.directories.output=release-old'
+          npx electron-builder --win nsis --x64 --publish never '-c.compression=store' '-c.extraMetadata.version=0.0.1' '-c.directories.output=release-old'
           Start-Process (Get-Item release-old/*win-x64.exe) -ArgumentList '/S' -Wait
           $Exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'RDP Manager Pro.exe' | Select-Object -First 1
           npm run test:update -- $Exe.FullName (Get-Item release/*win-x64.exe).FullName
       - name: Check the automatic update (macOS)
         if: runner.os == 'macOS'
         run: |
-          npx electron-builder --mac --dir --arm64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=release-old
-          npm run test:update -- "$PWD/release-old/mac-arm64/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro" "$(ls $PWD/release/*mac-arm64.dmg)"
+          npx electron-builder --mac --dir --x64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=release-old
+          npm run test:update -- "$PWD/release-old/mac/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro" "$(ls $PWD/release/*mac-x64.dmg)"
       - uses: actions/upload-artifact@v7
         with:
           name: installers-${{ runner.os }}

@@ -233,7 +233,7 @@ $Exe = Get-Item 'release/win-unpacked/RDP Manager Pro.exe'
 npm run test:packaged -- $Exe.FullName
 ```
 
-`npm run dist` usa `--publish never`, así que nunca sube nada. El argumento de `test:packaged` es el ejecutable: en Linux `release/linux-unpacked/rdp-manager-pro`; en macOS `release/mac-arm64/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro`.
+`npm run dist` usa `--publish never`, así que nunca sube nada. El argumento de `test:packaged` es el ejecutable: en Linux `release/linux-unpacked/rdp-manager-pro`; en macOS con Apple Silicon `release/mac-arm64/RDP Manager Pro.app/Contents/MacOS/RDP Manager Pro`.
 
 Resultado esperado: tres líneas `ok` y `version 1.2.0`.
 
